@@ -1,0 +1,5 @@
+python-telegram-bot[job-queue]==22.8
+openai==3.72.0
+holidays==0.111
+beautifulsoup4==4.15.0
+tzdata==2026.6

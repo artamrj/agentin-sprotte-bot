@@ -1,8 +1,7 @@
 """Fuchsalarm: how Sprotte tells you something important.
 
 Every feature that needs to alarm the owner builds an `Alarm` and sends
-`render(alarm, name)`. The intro text is picked at random, the facts
-block below it (where, when, why) is always the same.
+`render(alarm, name)`: a random Sprotte text plus a link to check yourself.
 """
 
 import random
@@ -30,7 +29,6 @@ class Place:
 class Alarm:
     place: Place
     day: date
-    reason: str
 
 
 # {name} = owner, {ort} = place name, {datum} = "Mittwoch, 16. Dezember 2026"
@@ -59,21 +57,15 @@ FUCHSALARM = [
 
 RATTENALARM = (
     "🐀 <b>Rattenalarm!</b> {name}, ich konnte heute nicht nachgucken, "
-    "ob das {ort} offen hat.\n\nGuck lieber selbst kurz nach: {url}\n\nSprotte 🪶"
+    "ob das {ort} offen hat.\n\nSprotte 🪶\n\n👉 <a href=\"{url}\">Selbst nachgucken</a>"
 )
 
 
 def render(alarm: Alarm, name: str) -> str:
-    intro = random.choice(FUCHSALARM).format(
+    text = random.choice(FUCHSALARM).format(
         name=escape(name), ort=escape(alarm.place.name), datum=german_date(alarm.day)
     )
-    facts = (
-        f"📍 <b>{escape(alarm.place.name)}</b>\n{escape(alarm.place.address)}\n"
-        f"📅 {german_date(alarm.day)}\n"
-        f"❓ {escape(alarm.reason)}\n"
-        f"🔗 {alarm.place.url}"
-    )
-    return f"{intro}\n\n{facts}"
+    return f'{text}\n\n👉 <a href="{alarm.place.url}">Selbst nachgucken</a>'
 
 
 def render_rattenalarm(place: Place, name: str) -> str:

@@ -1,9 +1,11 @@
 """Agentin Sprotte: start with `python -m bot`."""
 
 import logging
+from html import escape
 
-from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes, filters
+from telegram import LinkPreviewOptions, Update
+from telegram.constants import ParseMode
+from telegram.ext import Application, CommandHandler, ContextTypes, Defaults, filters
 
 from bot.config import Config
 from bot.features import FEATURES
@@ -15,7 +17,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     cfg: Config = context.bot_data["config"]
     await update.effective_message.reply_text(
-        f"Hallo {cfg.owner_name}, hier ist Agentin Sprotte 🪶\n\n"
+        f"Hallo {escape(cfg.owner_name)}, hier ist Agentin Sprotte 🪶\n\n"
         f"Ich gucke jeden Morgen um {cfg.alarm_time:%H:%M} Uhr, ob das Hallenbad Oberwengern zu hat. "
         "Wenn ja, gibt's Fuchsalarm 🦊. Wenn nicht, halte ich den Schnabel.\n\n"
         "/check: jetzt sofort nachgucken"
@@ -24,7 +26,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 def main() -> None:
     cfg = Config.from_env()
-    app = Application.builder().token(cfg.bot_token).build()
+    defaults = Defaults(parse_mode=ParseMode.HTML, link_preview_options=LinkPreviewOptions(is_disabled=True))
+    app = Application.builder().token(cfg.bot_token).defaults(defaults).build()
     app.bot_data["config"] = cfg
 
     owner = filters.User(user_id=cfg.owner_id)  # everyone else is ignored

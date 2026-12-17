@@ -54,7 +54,7 @@ BOT_TOKEN=... OWNER_ID=... python -m bot
 bot/
   __main__.py        start, owner-only filter, registers features
   config.py          settings from environment
-  fuchsalarm.py      alarm messages (random Sprotte texts + facts)
+  fuchsalarm.py      alarm messages (random Sprotte texts + link)
   features/
     __init__.py      FEATURES list: add new features here
     pool/            Hallenbad Oberwengern

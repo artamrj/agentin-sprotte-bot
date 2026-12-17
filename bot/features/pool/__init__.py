@@ -14,7 +14,6 @@ from datetime import date, datetime
 
 import httpx
 from telegram import Update
-from telegram.constants import ParseMode
 from telegram.ext import Application, CommandHandler, ContextTypes, filters
 
 from bot.config import Config
@@ -83,8 +82,8 @@ async def daily_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         log.info("Prüfung %s: %s", today, status.closed_reason or "kein Alarm")
         if not status.closed_reason:
             return
-        text = render(Alarm(PLACE, today, status.closed_reason), cfg.owner_name)
-    await context.bot.send_message(cfg.owner_id, text, parse_mode=ParseMode.HTML)
+        text = render(Alarm(PLACE, today), cfg.owner_name)
+    await context.bot.send_message(cfg.owner_id, text)
 
 
 async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -97,7 +96,7 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         text = render_rattenalarm(PLACE, cfg.owner_name)
     else:
         if status.closed_reason:
-            text = render(Alarm(PLACE, today, status.closed_reason), cfg.owner_name)
+            text = render(Alarm(PLACE, today), cfg.owner_name)
         else:
             hours = status.page.hours[today.weekday()]
             state = "hat heute regulär zu" if status.regular_closed else "hat heute offen"
@@ -105,7 +104,7 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             if status.page.notices:
                 text += "\n\nHinweise auf der Webseite:\n" + "\n".join(f"• {escape(n)}" for n in status.page.notices)
             text += f"\n🔗 {PLACE.url}"
-    await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML)
+    await update.effective_message.reply_text(text)
 
 
 def register(app: Application, cfg: Config, owner: filters.BaseFilter) -> None:

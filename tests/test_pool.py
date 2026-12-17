@@ -62,9 +62,9 @@ def test_notice_text_numeric_date():
     assert closed_by_notice_text(["Am 20. Dezember geschlossen, am 21. Dezember offen"], date(2026, 12, 21)) is None
 
 
-def test_messages_mention_place_date_reason():
-    text = render(Alarm(PLACE, date(2026, 12, 20), "Revision <Technik>"), "Lisa")
-    assert "Hallenbad Oberwengern" in text and "Hoffmann-von-Fallersleben" in text
+def test_messages_mention_place_date_and_link():
+    text = render(Alarm(PLACE, date(2026, 12, 20)), "Lisa")
+    assert "Hallenbad Oberwengern" in text and "Lisa" in text
     assert german_date(date(2026, 12, 20)) == "Sonntag, 20. Dezember 2026" and german_date(date(2026, 12, 20)) in text
-    assert "&lt;Technik&gt;" in text and "Lisa" in text
+    assert f'<a href="{PLACE.url}">Selbst nachgucken</a>' in text
     assert "Rattenalarm" in render_rattenalarm(PLACE, "Lisa")

@@ -17,6 +17,8 @@ class Config:
     alarm_time: time
     openai_api_key: str | None
     openai_model: str
+    openai_service_tier: str = "fast"  # OpenAI fast mode; "auto" if your account has no fast mode
+    openai_reasoning_effort: str | None = None  # optional, e.g. "low"; empty = model default
     telegram_api_url: str | None = None  # optional: own Bot API server
 
     def name_for(self, telegram_name: str) -> str:
@@ -34,6 +36,8 @@ class Config:
             tz=tz,
             alarm_time=time(hour, minute, tzinfo=tz),
             openai_api_key=os.getenv("OPENAI_API_KEY") or None,
-            openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-6-luna"),
+            openai_service_tier=os.getenv("OPENAI_SERVICE_TIER", "fast"),
+            openai_reasoning_effort=os.getenv("OPENAI_REASONING_EFFORT") or None,
             telegram_api_url=os.getenv("TELEGRAM_API_URL") or None,
         )

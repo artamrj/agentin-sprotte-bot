@@ -52,7 +52,7 @@ def ai(monkeypatch):
 
 def make_cfg(tg: FakeTelegram, tmp_path: Path, **overrides) -> Config:
     values = dict(bot_token="123:TEST", owner_id=None, owner_name=None, data_dir=tmp_path, tz=BERLIN,
-                  alarm_time=time(7, 0, tzinfo=BERLIN), openai_api_key=None, openai_model="gpt-5.4-mini",
+                  alarm_time=time(7, 0, tzinfo=BERLIN), openai_api_key=None, openai_model="gpt-6-luna",
                   telegram_api_url=tg.api_url)
     return Config(**(values | overrides))
 
@@ -277,11 +277,17 @@ def test_ai_reads_notices_and_decides(tg, ai, tmp_path):
             assert_fuchsalarm(msg, 111, "Lisa", "Sonntag, 20. Dezember 2026")
 
         request = ai.requests[-1]
-        assert request["path"] == "/v1/responses" and request["model"] == "gpt-5.4-mini"
+        assert request["path"] == "/v1/responses" and request["model"] == "gpt-6-luna"
+        assert request["service_tier"] == "fast" and "reasoning" not in request
         assert "Tag: Sonntag, 20. Dezember 2026" in request["input"]
         assert "Am Sonntag, 20. Dezember, ist das Hallenbad geschlossen" in request["input"]
         assert request["text"]["format"]["type"] == "json_schema"
         assert set(request["text"]["format"]["schema"]["properties"]) == {"closed", "reason"}
+
+        # optional reasoning effort is passed through
+        async with running(make_cfg(tg, tmp_path, openai_api_key="sk-test", openai_reasoning_effort="low"), NOTICE_CLOSED) as app:
+            await run_daily_job(app, tg)
+        assert ai.requests[-1]["reasoning"] == {"effort": "low"}
 
         ai.verdict = {"closed": False, "reason": ""}  # the model has the last word on notices
         async with running(cfg, NOTICE_CLOSED) as app:

@@ -132,7 +132,7 @@ class FakeOpenAI(_Server):
             return 500, {"error": {"message": "server down", "type": "server_error"}}
         return 200, {
             "id": "resp_1", "object": "response", "created_at": int(time.time()), "status": "completed",
-            "model": params.get("model"), "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
+            "model": params.get("model"), "service_tier": "priority", "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
             "output": [{
                 "type": "message", "id": "msg_1", "status": "completed", "role": "assistant",
                 "content": [{"type": "output_text", "text": json.dumps(self.verdict), "annotations": []}],

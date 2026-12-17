@@ -62,7 +62,7 @@ async def _load_page(attempts: int) -> Page:
 async def _check_notices(notices: list[str], day: date, cfg: Config) -> str | None:
     if cfg.openai_api_key:
         try:
-            return await closed_by_notice_ai(notices, day, cfg.openai_api_key, cfg.openai_model)
+            return await closed_by_notice_ai(notices, day, cfg)
         except Exception:
             log.warning("KI-Prüfung fehlgeschlagen, nutze einfache Textsuche", exc_info=True)
     notice = closed_by_notice_text(notices, day)

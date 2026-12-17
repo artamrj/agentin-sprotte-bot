@@ -34,10 +34,12 @@ async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text("Okay, keine Alarme mehr. Mit /start bin ich wieder da. 🪶")
 
 
-def main() -> None:
-    cfg = Config.from_env()
+def build_app(cfg: Config) -> Application:
     defaults = Defaults(parse_mode=ParseMode.HTML, link_preview_options=LinkPreviewOptions(is_disabled=True))
-    app = Application.builder().token(cfg.bot_token).defaults(defaults).build()
+    builder = Application.builder().token(cfg.bot_token).defaults(defaults)
+    if cfg.telegram_api_url:
+        builder = builder.base_url(cfg.telegram_api_url)
+    app = builder.build()
     app.bot_data["config"] = cfg
     app.bot_data["chats"] = Chats(cfg.data_dir / "chats.json")
 
@@ -51,8 +53,11 @@ def main() -> None:
     app.add_handler(CommandHandler("stop", stop, filters=allowed))
     for feature in FEATURES:
         feature.register(app, cfg, allowed)
+    return app
 
-    app.run_polling(allowed_updates=[Update.MESSAGE], drop_pending_updates=True)
+
+def main() -> None:
+    build_app(Config.from_env()).run_polling(allowed_updates=[Update.MESSAGE], drop_pending_updates=True)
 
 
 if __name__ == "__main__":

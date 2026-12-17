@@ -17,6 +17,7 @@ class Config:
     alarm_time: time
     openai_api_key: str | None
     openai_model: str
+    telegram_api_url: str | None = None  # optional: own Bot API server
 
     def name_for(self, telegram_name: str) -> str:
         return self.owner_name or telegram_name or "du"
@@ -34,4 +35,5 @@ class Config:
             alarm_time=time(hour, minute, tzinfo=tz),
             openai_api_key=os.getenv("OPENAI_API_KEY") or None,
             openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
+            telegram_api_url=os.getenv("TELEGRAM_API_URL") or None,
         )

@@ -25,6 +25,7 @@ from .ai import closed_by_notice_ai
 from .check import PLACE, Page, closed_by_notice_text, fetch_html, fixed_closure, parse, regular_closed
 
 log = logging.getLogger(__name__)
+RETRY_DELAY = 120  # seconds between page fetch attempts
 
 
 @dataclass(frozen=True)
@@ -53,8 +54,8 @@ async def _load_page(attempts: int) -> Page:
             except Exception:
                 if attempt == attempts:
                     raise
-                log.warning("Seite nicht lesbar (Versuch %d), neuer Versuch in 2 Minuten", attempt, exc_info=True)
-                await asyncio.sleep(120)
+                log.warning("Seite nicht lesbar (Versuch %d), neuer Versuch in %ds", attempt, RETRY_DELAY, exc_info=True)
+                await asyncio.sleep(RETRY_DELAY)
     raise RuntimeError("unreachable")
 
 

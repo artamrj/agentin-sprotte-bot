@@ -48,7 +48,8 @@ The image `ghcr.io/artamrj/agentin-sprotte-bot` is built and pushed by GitHub Ac
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m pytest -q
+python -m pytest -q          # unit + end-to-end tests (fake Telegram and OpenAI servers)
+LIVE=1 python -m pytest -q   # also checks that the real web page still parses
 BOT_TOKEN=... python -m bot   # saves chats in ./data
 ```
 

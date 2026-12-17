@@ -2,8 +2,8 @@
 
 The notices are written by hand: no year, changing wording, sometimes typos
 (e.g. "Freitag, 16. Dezember" meaning the 18th). A language model handles that
-far better than a regex. It only runs when there are notices, so it costs
-next to nothing.
+far better than a regex. The answer is remembered per day and notice text, so
+the model is asked at most once a day, and again only if the notices change.
 """
 
 import logging
@@ -16,6 +16,9 @@ from bot.config import Config
 from bot.fuchsalarm import german_date
 
 log = logging.getLogger(__name__)
+
+# (day, notices) -> verdict. Only the latest entry is kept.
+_answers: dict[tuple[date, tuple[str, ...]], str | None] = {}
 
 INSTRUCTIONS = """\
 Du liest die Hinweise auf der Webseite des Hallenbads Oberwengern.
@@ -34,6 +37,15 @@ class Verdict(BaseModel):
 
 
 async def closed_by_notice_ai(notices: list[str], day: date, cfg: Config) -> str | None:
+    key = (day, tuple(notices))
+    if key not in _answers:
+        answer = await _ask(notices, day, cfg)  # errors are not remembered: next check asks again
+        _answers.clear()
+        _answers[key] = answer
+    return _answers[key]
+
+
+async def _ask(notices: list[str], day: date, cfg: Config) -> str | None:
     client = AsyncOpenAI(api_key=cfg.openai_api_key, timeout=30, max_retries=2)
     extra = {"reasoning": {"effort": cfg.openai_reasoning_effort}} if cfg.openai_reasoning_effort else {}
     response = await client.responses.parse(

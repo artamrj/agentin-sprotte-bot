@@ -35,6 +35,12 @@ def _local_no_proxy(monkeypatch):
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
 
 
+@pytest.fixture(autouse=True)
+def _forget_ai_answers():
+    from bot.features.pool import ai
+    ai._answers.clear()
+
+
 @pytest.fixture
 def tg():
     server = FakeTelegram()
@@ -305,14 +311,40 @@ def test_ai_reads_notices_and_decides(tg, ai, tmp_path):
         assert request["text"]["format"]["type"] == "json_schema"
         assert set(request["text"]["format"]["schema"]["properties"]) == {"closed", "reason"}
 
+        from bot.features.pool import ai as ai_module
+
         # optional reasoning effort is passed through
+        ai_module._answers.clear()
         async with running(make_cfg(tg, tmp_path, openai_api_key="sk-test", openai_reasoning_effort="low"), NOTICE_CLOSED) as app:
             await run_daily_job(app, tg)
         assert ai.requests[-1]["reasoning"] == {"effort": "low"}
 
         ai.verdict = {"closed": False, "reason": ""}  # the model has the last word on notices
+        ai_module._answers.clear()
         async with running(cfg, NOTICE_CLOSED) as app:
             assert await run_daily_job(app, tg) == []
+
+    asyncio.run(scenario())
+
+
+def test_ai_asked_once_per_day_and_notice_text(tg, ai, tmp_path):
+    async def scenario():
+        cfg = make_cfg(tg, tmp_path, openai_api_key="sk-test")
+        async with running(cfg, NOTICE_CLOSED) as app:
+            await say(tg, "/start")
+            for _ in range(3):
+                assert len(await say(tg, "/check")) == 1
+            assert len(await run_daily_job(app, tg)) == 1
+        assert len(ai.requests) == 1  # 3x /check + daily job, one AI request
+
+        async with running(cfg, NOTICE_CLOSED, page=HTML.replace("Aufzug wieder nutzbar", "Aufzug defekt")):
+            await say(tg, "/check")
+        assert len(ai.requests) == 2  # notices changed -> asked again
+
+        async with running(cfg, date(2026, 12, 19), page=HTML.replace("Aufzug wieder nutzbar", "Aufzug defekt")):
+            await say(tg, "/check")
+            await say(tg, "/check")
+        assert len(ai.requests) == 3  # new day -> asked once again
 
     asyncio.run(scenario())
 
@@ -343,7 +375,7 @@ def test_ai_down_falls_back_to_text_search(tg, ai, tmp_path):
             assert_fuchsalarm(msg, 111, "Lisa", "Sonntag, 20. Dezember 2026")
         async with running(cfg, OPEN_DAY) as app:
             assert await run_daily_job(app, tg) == []
-        assert len(ai.requests) >= 2  # it was tried
+        assert len(ai.requests) >= 2  # it was tried, failures are not remembered
 
     asyncio.run(scenario())
 

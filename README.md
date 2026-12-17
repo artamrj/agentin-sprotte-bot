@@ -26,6 +26,7 @@ Commands: `/start` (subscribe), `/stop` (unsubscribe), `/check` (check right now
 1. **Rules** (no AI): the weekly table, holidays (`holidays` library), 24.12. / 31.12.
 2. **Notices** ("Hinweise") are free text with no year and sometimes typos. When there are any,
    OpenAI `gpt-6-luna` in fast mode (`service_tier=fast`) reads them and answers `closed: yes/no + reason`.
+   The answer is remembered per day and notice text: at most one AI request a day, a new one only if the notices change.
    Without `OPENAI_API_KEY`, or if the API fails, a simple date search is used instead.
 
 ## Run

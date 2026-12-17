@@ -1,6 +1,7 @@
 """Feature: Fuchsalarm when the Hallenbad Oberwengern is closed today.
 
-Every day at ALARM_TIME the page is checked. Closed -> Fuchsalarm. Open -> silence.
+Every day at ALARM_TIME the page is checked. Closed -> Fuchsalarm to every chat
+that sent /start. Open -> silence.
 Regular closing day (Monday) -> silence, that's normal.
 Page not readable -> Rattenalarm, so silence always really means "open".
 /check runs the same check right now and always answers.
@@ -16,6 +17,7 @@ import httpx
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, filters
 
+from bot.chats import Chats
 from bot.config import Config
 from bot.fuchsalarm import Alarm, german_date, render, render_rattenalarm
 
@@ -72,31 +74,31 @@ def _today(cfg: Config) -> date:
 
 async def daily_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     cfg: Config = context.bot_data["config"]
+    chats: Chats = context.bot_data["chats"]
     today = _today(cfg)
     try:
         status = await check_day(today, cfg, attempts=3)
     except Exception:
         log.exception("Tägliche Prüfung fehlgeschlagen")
-        text = render_rattenalarm(PLACE, cfg.owner_name)
-    else:
-        log.info("Prüfung %s: %s", today, status.closed_reason or "kein Alarm")
-        if not status.closed_reason:
-            return
-        text = render(Alarm(PLACE, today), cfg.owner_name)
-    await context.bot.send_message(cfg.owner_id, text)
+        await chats.broadcast(context.bot, lambda name: render_rattenalarm(PLACE, cfg.name_for(name)))
+        return
+    log.info("Prüfung %s: %s", today, status.closed_reason or "kein Alarm")
+    if status.closed_reason:
+        await chats.broadcast(context.bot, lambda name: render(Alarm(PLACE, today), cfg.name_for(name)))
 
 
 async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     cfg: Config = context.bot_data["config"]
+    name = cfg.name_for(update.effective_user.first_name)
     today = _today(cfg)
     try:
         status = await check_day(today, cfg)
     except Exception:
         log.exception("Prüfung per /check fehlgeschlagen")
-        text = render_rattenalarm(PLACE, cfg.owner_name)
+        text = render_rattenalarm(PLACE, name)
     else:
         if status.closed_reason:
-            text = render(Alarm(PLACE, today), cfg.owner_name)
+            text = render(Alarm(PLACE, today), name)
         else:
             hours = status.page.hours[today.weekday()]
             state = "hat heute regulär zu" if status.regular_closed else "hat heute offen"
@@ -107,6 +109,6 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await update.effective_message.reply_text(text)
 
 
-def register(app: Application, cfg: Config, owner: filters.BaseFilter) -> None:
+def register(app: Application, cfg: Config, allowed: filters.BaseFilter) -> None:
     app.job_queue.run_daily(daily_job, time=cfg.alarm_time, name="pool-fuchsalarm")
-    app.add_handler(CommandHandler("check", check_command, filters=owner))
+    app.add_handler(CommandHandler("check", check_command, filters=allowed))

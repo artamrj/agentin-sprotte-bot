@@ -1,5 +1,11 @@
 services:
   bot:
     image: ghcr.io/artamrj/agentin-sprotte-bot:latest
+    container_name: agentin-sprotte
     env_file: .env
+    volumes:
+      - data:/data   # remembers who pressed /start
     restart: unless-stopped
+
+volumes:
+  data:

@@ -1,6 +1,6 @@
 """Fuchsalarm: how Sprotte tells you something important.
 
-Every feature that needs to alarm the owner builds an `Alarm` and sends
+Every feature that needs to raise an alarm builds an `Alarm` and sends
 `render(alarm, name)`: a random Sprotte text plus a link to check yourself.
 """
 
@@ -31,7 +31,7 @@ class Alarm:
     day: date
 
 
-# {name} = owner, {ort} = place name, {datum} = "Mittwoch, 16. Dezember 2026"
+# {name} = who gets it, {ort} = place name, {datum} = "Mittwoch, 16. Dezember 2026"
 FUCHSALARM = [
     "{name}? Ich bin's, Sprotte!\n\n🦊 <b>FUCHSALARM!</b>\n\n"
     "Stell dir vor, das {ort} hat heute, am {datum}, zu!\n\n"

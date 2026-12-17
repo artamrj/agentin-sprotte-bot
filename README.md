@@ -1,6 +1,10 @@
 # Agentin Sprotte 🪶
 
-Private Telegram bot (`@AgentinSprotteBot`). Only the owner can use it; everyone else is ignored.
+Private Telegram bot (`@AgentinSprotteBot`).
+
+**Who can use it:** set in Telegram, BotFather → Bot Settings → *Restrict bot usage* → Allowed users.
+Everyone allowed who sends `/start` gets the alarms (`/stop` to unsubscribe). Group chats are ignored.
+Optional extra lock: `OWNER_ID` (one Telegram user id).
 
 ## Feature: Fuchsalarm for Hallenbad Oberwengern 🦊
 
@@ -15,7 +19,7 @@ Every day at **07:00** (Europe/Berlin) Sprotte checks
 | A notice on the page says it's closed today | 🦊 Fuchsalarm |
 | Page can't be read (after 3 tries) | 🐀 Rattenalarm, check yourself |
 
-Commands: `/start`, `/check` (check right now, always answers).
+Commands: `/start` (subscribe), `/stop` (unsubscribe), `/check` (check right now, always answers).
 
 ### How the decision works
 
@@ -26,7 +30,7 @@ Commands: `/start`, `/check` (check right now, always answers).
 
 ## Run
 
-1. Create the bot with [@BotFather](https://t.me/BotFather), get your user id from [@userinfobot](https://t.me/userinfobot).
+1. Create the bot with [@BotFather](https://t.me/BotFather) and turn on *Restrict bot usage* for your account(s).
 2. `cp .env.example .env` and fill it in.
 3. Start it:
 
@@ -34,7 +38,7 @@ Commands: `/start`, `/check` (check right now, always answers).
 docker compose up -d
 ```
 
-Then send `/start` to the bot once (Telegram only lets a bot write to you after that).
+Then send `/start` to the bot. Who pressed `/start` is saved in the `data` volume, so it survives restarts and updates.
 
 The image `ghcr.io/artamrj/agentin-sprotte-bot` is built and pushed by GitHub Actions on every push
 (`latest` = default branch). If the package is private, run `docker login ghcr.io` on the server first.
@@ -45,15 +49,16 @@ The image `ghcr.io/artamrj/agentin-sprotte-bot` is built and pushed by GitHub Ac
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m pytest -q
-BOT_TOKEN=... OWNER_ID=... python -m bot
+BOT_TOKEN=... python -m bot   # saves chats in ./data
 ```
 
 ## Structure
 
 ```
 bot/
-  __main__.py        start, owner-only filter, registers features
+  __main__.py        /start, /stop, access filter, registers features
   config.py          settings from environment
+  chats.py           who gets alarms (/start), saved in data/chats.json
   fuchsalarm.py      alarm messages (random Sprotte texts + link)
   features/
     __init__.py      FEATURES list: add new features here
@@ -64,4 +69,4 @@ bot/
 tests/               tests against a saved copy of the real page
 ```
 
-A new feature is a module with `register(app, cfg, owner)`, added to `FEATURES`.
+A new feature is a module with `register(app, cfg, allowed)`, added to `FEATURES`.

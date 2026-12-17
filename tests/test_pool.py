@@ -13,7 +13,7 @@ from bot.fuchsalarm import Alarm, german_date, render, render_rattenalarm
 from bot.features.pool.check import PLACE
 
 PAGE = parse((Path(__file__).parent / "fixtures" / "hallenbad.html").read_text(encoding="utf-8"))
-CFG = Config("token", 1, "Lisa", ZoneInfo("Europe/Berlin"), time(7), None, "model")
+CFG = Config("token", None, None, Path("data"), ZoneInfo("Europe/Berlin"), time(7), None, "model")
 
 
 def run(day: date):
@@ -68,3 +68,30 @@ def test_messages_mention_place_date_and_link():
     assert german_date(date(2026, 12, 20)) == "Sonntag, 20. Dezember 2026" and german_date(date(2026, 12, 20)) in text
     assert f'<a href="{PLACE.url}">Selbst nachgucken</a>' in text
     assert "Rattenalarm" in render_rattenalarm(PLACE, "Lisa")
+
+
+def run_daily_job(day: date, tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from bot.chats import Chats
+    from bot.features.pool import daily_job
+
+    async def fake_load(attempts):
+        return PAGE
+    chats = Chats(tmp_path / "chats.json")
+    chats.add(1, "Lisa")
+    context = SimpleNamespace(bot=AsyncMock(), bot_data={"config": CFG, "chats": chats})
+    with patch("bot.features.pool._load_page", fake_load), patch("bot.features.pool._today", lambda cfg: day):
+        asyncio.run(daily_job(context))
+    return context.bot.send_message.await_args_list
+
+
+def test_daily_job_alarms_on_closed_day(tmp_path):
+    (call,) = run_daily_job(date(2026, 12, 20), tmp_path)
+    assert call.args[0] == 1 and "Lisa" in call.args[1] and "fuchsalarm" in call.args[1].lower()
+
+
+def test_daily_job_silent_on_open_day_and_monday(tmp_path):
+    assert run_daily_job(date(2026, 12, 16), tmp_path) == []
+    assert run_daily_job(date(2026, 12, 21), tmp_path) == []

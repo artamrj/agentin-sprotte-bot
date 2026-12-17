@@ -64,6 +64,7 @@ class FakeTelegram(_Server):
         self.updates: list[dict] = []
         self.sent: list[dict] = []
         self.blocked_chats: set[int] = set()
+        self.failing_sends = 0  # next N sendMessage calls fail like a network hiccup
         self.served_update_id = 0
         self._next_id = 1
         self._lock = threading.Lock()
@@ -108,6 +109,9 @@ class FakeTelegram(_Server):
             return 200, {"ok": True, "result": result}
         if method == "sendMessage":
             chat_id = int(params["chat_id"])
+            if self.failing_sends:
+                self.failing_sends -= 1
+                return 502, {"ok": False, "error_code": 502, "description": "Bad Gateway"}
             if chat_id in self.blocked_chats:
                 return 403, {"ok": False, "error_code": 403, "description": "Forbidden: bot was blocked by the user"}
             with self._lock:

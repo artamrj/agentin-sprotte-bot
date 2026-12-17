@@ -66,7 +66,8 @@ async def running(cfg: Config, today: date, page: str | Exception = HTML):
 
     with patch("bot.features.pool.fetch_html", fake_fetch), \
          patch("bot.features.pool._today", lambda cfg: today), \
-         patch("bot.features.pool.RETRY_DELAY", 0):  # no 2-minute retry waits
+         patch("bot.features.pool.RETRY_DELAY", 0), \
+         patch("bot.chats.SEND_RETRY_DELAY", 0):  # no real waiting in tests
         app = build_app(cfg)
         async with app:
             await app.start()
@@ -251,6 +252,26 @@ def test_stop_blocked_and_restart(tg, tmp_path):
         async with running(make_cfg(tg, tmp_path), NOTICE_CLOSED) as app:
             sent = await run_daily_job(app, tg)
             assert [int(m["chat_id"]) for m in sent] == [111]
+
+    asyncio.run(scenario())
+
+
+def test_network_hiccups_do_not_lose_the_alarm_or_kill_the_bot(tg, tmp_path, caplog):
+    async def scenario():
+        async with running(make_cfg(tg, tmp_path), NOTICE_CLOSED) as app:
+            await say(tg, "/start")
+            tg.failing_sends = 1
+            assert await say(tg, "/check") == []  # reply lost in the hiccup ...
+            assert "Telegram nicht erreichbar" in caplog.text
+            assert len(await say(tg, "/check")) == 1  # ... bot keeps working
+
+            tg.failing_sends = 3  # alarm is retried until Telegram is back
+            (msg,) = await run_daily_job(app, tg)
+            assert_fuchsalarm(msg, 111, "Lisa", "Sonntag, 20. Dezember 2026")
+
+            tg.failing_sends = 99  # Telegram down for good: given up, no crash
+            assert await run_daily_job(app, tg) == []
+            assert "Nachricht an 111 verloren" in caplog.text
 
     asyncio.run(scenario())
 

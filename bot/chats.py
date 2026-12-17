@@ -5,15 +5,18 @@ Who may use the bot at all is set in Telegram (BotFather: Restrict bot usage)
 and, optionally, with OWNER_ID.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
 
 from telegram import Bot
-from telegram.error import Forbidden
+from telegram.error import Forbidden, NetworkError
 
 log = logging.getLogger(__name__)
+SEND_ATTEMPTS = 5
+SEND_RETRY_DELAY = 30  # seconds; a short network hiccup must not swallow an alarm
 
 
 class Chats:
@@ -43,10 +46,23 @@ class Chats:
         if not self._chats:
             log.warning("Niemand hat /start geschickt, Nachricht geht an niemanden")
         for chat_id, name in self.items():
+            await self._send(bot, chat_id, text_for(name))
+
+    async def _send(self, bot: Bot, chat_id: int, text: str) -> None:
+        for attempt in range(1, SEND_ATTEMPTS + 1):
             try:
-                await bot.send_message(chat_id, text_for(name))
+                await bot.send_message(chat_id, text)
+                return
             except Forbidden:
                 log.info("Chat %s hat den Bot blockiert, wird entfernt", chat_id)
                 self.remove(chat_id)
+                return
+            except NetworkError as error:  # includes timeouts
+                if attempt == SEND_ATTEMPTS:
+                    log.error("Telegram nicht erreichbar, Nachricht an %s verloren: %s", chat_id, error)
+                    return
+                log.warning("Telegram nicht erreichbar (%s), Versuch %d in %ds nochmal", error, attempt, SEND_RETRY_DELAY)
+                await asyncio.sleep(SEND_RETRY_DELAY)
             except Exception:
                 log.exception("Senden an Chat %s fehlgeschlagen", chat_id)
+                return

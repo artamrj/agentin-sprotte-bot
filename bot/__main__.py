@@ -5,6 +5,7 @@ from html import escape
 
 from telegram import LinkPreviewOptions, Update
 from telegram.constants import ParseMode
+from telegram.error import NetworkError
 from telegram.ext import Application, CommandHandler, ContextTypes, Defaults, filters
 
 from bot.chats import Chats
@@ -12,7 +13,8 @@ from bot.config import Config
 from bot.features import FEATURES
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
-logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # would log URLs with the bot token
+log = logging.getLogger("bot")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -34,9 +36,19 @@ async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text("Okay, keine Alarme mehr. Mit /start bin ich wieder da. 🪶")
 
 
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if isinstance(context.error, NetworkError):  # short hiccup, e.g. NAS network; next request works again
+        log.warning("Telegram nicht erreichbar: %s", context.error)
+    else:
+        log.error("Unerwarteter Fehler", exc_info=context.error)
+
+
 def build_app(cfg: Config) -> Application:
     defaults = Defaults(parse_mode=ParseMode.HTML, link_preview_options=LinkPreviewOptions(is_disabled=True))
-    builder = Application.builder().token(cfg.bot_token).defaults(defaults)
+    builder = (
+        Application.builder().token(cfg.bot_token).defaults(defaults)
+        .connect_timeout(20).get_updates_connect_timeout(20)  # default 5s is too short for some home networks
+    )
     if cfg.telegram_api_url:
         builder = builder.base_url(cfg.telegram_api_url)
     app = builder.build()
@@ -49,6 +61,7 @@ def build_app(cfg: Config) -> Application:
     if cfg.owner_id:
         allowed &= filters.User(user_id=cfg.owner_id)
 
+    app.add_error_handler(on_error)
     app.add_handler(CommandHandler("start", start, filters=allowed))
     app.add_handler(CommandHandler("stop", stop, filters=allowed))
     for feature in FEATURES:
